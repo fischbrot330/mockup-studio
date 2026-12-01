@@ -7,10 +7,10 @@ import { createCanvas, ensureSize, roundRectPath } from './draw-utils.js';
  * als unscharfes Sprite gebacken und pro Frame nur noch affin gezeichnet.
  */
 const LAYERS = [
-  { f: 0.1, blur: 0.12, alpha: 0.9, spread: 0 },
-  { f: 0.3, blur: 0.3, alpha: 0.55, spread: -0.04 },
-  { f: 0.6, blur: 0.65, alpha: 0.42, spread: -0.1 },
-  { f: 1, blur: 1.2, alpha: 0.32, spread: -0.18 },
+  { f: 0.1, blur: 0.12, alpha: 0.5, spread: 0 },
+  { f: 0.3, blur: 0.3, alpha: 0.34, spread: -0.04 },
+  { f: 0.6, blur: 0.65, alpha: 0.27, spread: -0.1 },
+  { f: 1, blur: 1.2, alpha: 0.22, spread: -0.18 },
 ];
 
 export function shadowKey(layout, radius, p) {

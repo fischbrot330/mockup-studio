@@ -1,6 +1,7 @@
 import { clamp } from '../core/math.js';
 
-const SEAM_PAD = 0.75; // Dreiecke werden minimal vergrößert, damit zwischen ihnen keine Nähte aufblitzen
+const SEAM_PAD = 1; // Pixel, um die jede Dreieckskante nach außen wandert
+const MITER_MIN = 0.125; // begrenzt die Gehrung auf das 4-fache von SEAM_PAD
 
 /**
  * Zeichnet eine Textur perspektivisch korrekt. Canvas 2D kennt nur affine Transformationen,
@@ -87,18 +88,29 @@ function drawTriangle(ctx, img, texW, texH, X0, Y0, X1, Y1, X2, Y2, x0, y0, x1, 
   const texelOnScreen = Math.sqrt(Math.abs(a * d - b * c));
   if (texelOnScreen < 1e-6) return;
 
-  // Dreieck vom Schwerpunkt aus leicht aufblasen
-  const gx = (X0 + X1 + X2) / 3, gy = (Y0 + Y1 + Y2) / 3;
-  const grow = (X, Y) => {
-    const vx = X - gx, vy = Y - gy;
-    const len = Math.hypot(vx, vy) || 1;
-    return [X + (vx / len) * SEAM_PAD, Y + (vy / len) * SEAM_PAD];
-  };
-  const [A0, B0] = grow(X0, Y0);
-  const [A1, B1] = grow(X1, Y1);
-  const [A2, B2] = grow(X2, Y2);
+  // Jede Kante des Dreiecks wird ein Stück nach außen verschoben (Gehrung begrenzt), damit sich
+  // Nachbardreiecke überlappen und das Anti-Aliasing der Clip-Kanten keine Nähte hinterlässt.
+  const px = [X0, X1, X2], py = [Y0, Y1, Y2];
+  const nx = [0, 0, 0], ny = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, k = (i + 2) % 3;
+    const ex = px[j] - px[i], ey = py[j] - py[i];
+    const len = Math.hypot(ex, ey) || 1;
+    let ox = ey / len, oy = -ex / len;
+    if (ox * (px[k] - px[i]) + oy * (py[k] - py[i]) > 0) { ox = -ox; oy = -oy; }
+    nx[i] = ox;
+    ny[i] = oy;
+  }
+  const gxs = [0, 0, 0], gys = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const prev = (i + 2) % 3;
+    const dot = nx[prev] * nx[i] + ny[prev] * ny[i];
+    const k = SEAM_PAD / Math.max(1 + dot, MITER_MIN);
+    gxs[i] = px[i] + (nx[prev] + nx[i]) * k;
+    gys[i] = py[i] + (ny[prev] + ny[i]) * k;
+  }
 
-  const padT = Math.ceil(SEAM_PAD / texelOnScreen) + 2;
+  const padT = Math.ceil((SEAM_PAD * 4) / texelOnScreen) + 2;
   const sx = clamp(Math.floor(Math.min(x0, x1, x2) - padT), 0, texW);
   const sy = clamp(Math.floor(Math.min(y0, y1, y2) - padT), 0, texH);
   const ex = clamp(Math.ceil(Math.max(x0, x1, x2) + padT), 0, texW);
@@ -107,9 +119,9 @@ function drawTriangle(ctx, img, texW, texH, X0, Y0, X1, Y1, X2, Y2, x0, y0, x1, 
 
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(A0, B0);
-  ctx.lineTo(A1, B1);
-  ctx.lineTo(A2, B2);
+  ctx.moveTo(gxs[0], gys[0]);
+  ctx.lineTo(gxs[1], gys[1]);
+  ctx.lineTo(gxs[2], gys[2]);
   ctx.closePath();
   ctx.clip();
   ctx.setTransform(a, b, c, d, e, f);
